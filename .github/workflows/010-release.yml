@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  UV_LOCKED: "1"
+
+jobs:
+  check:
+    name: Check for an unreleased version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      is-new: ${{ steps.version.outputs.is-new }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Compare the version with the plugin's Version and PyPI
+        id: version
+        run: |
+          version="$(uv version --short)"
+          grep -qx "Version = ${version}" src/nikola_gemini_renderer/render_gemini.plugin || { echo "render_gemini.plugin Version does not match ${version}" >&2; exit 1; }
+          status="$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/nikola-gemini-renderer/${version}/json")"
+          case "${status}" in
+            200) is_new=false; echo "${version} is already on PyPI; nothing to release" ;;
+            404) is_new=true; echo "${version} is not on PyPI; releasing" ;;
+            *) echo "PyPI returned HTTP ${status}" >&2; exit 1 ;;
+          esac
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "is-new=${is_new}" >> "${GITHUB_OUTPUT}"
+
+  build:
+    name: Test and build the release
+    needs: check
+    if: needs.check.outputs.is-new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Create .env from the sample
+        run: cp .env.sample .env
+
+      - name: Run the tests
+        run: make tests
+
+      - name: Build the wheel and sdist and check the wheel installs
+        run: make check-build
+
+      - name: Upload the distributions
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/nikola-gemini-renderer/
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Download the distributions
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  tag:
+    name: Tag and create the GitHub release
+    needs: [check, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download the distributions
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Create the v${{ needs.check.outputs.version }} tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: gh release create "v${VERSION}" dist/* --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "v${VERSION}" --generate-notes

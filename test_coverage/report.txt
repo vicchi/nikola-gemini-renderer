@@ -1,0 +1,6 @@
+Name                                          Stmts   Miss  Cover
+-----------------------------------------------------------------
+src/nikola_gemini_renderer/__init__.py            4      0   100%
+src/nikola_gemini_renderer/render_gemini.py     543      7    99%
+-----------------------------------------------------------------
+TOTAL                                           547      7    99%

@@ -1,0 +1,3 @@
+# Aligned to the Nikola Plugin Index's flake8 config
+[flake8]
+ignore = E501,E741,W605,W504

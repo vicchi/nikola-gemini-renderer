@@ -101,9 +101,10 @@ bump:	## Set the plugin's Version to the version in pyproject.toml
 	echo "$(PLUGIN_INFO): Version = $$version"
 
 .PHONY: clean
-clean:	## Clean caches and build artefacts
+clean:	## Clean caches, build artefacts and macOS AppleDouble and .DS_Store files
 	find src tests -type d -name __pycache__ -prune -exec rm -rf {} +
 	rm -rf .mypy_cache .pytest_cache .ruff_cache dist
+	find . -type f \( -name '._*' -o -name .DS_Store \) -print -delete
 
 .PHONY: prepare
 prepare: $(REQUIREMENTS)	## Copy the plugin and its tests into a getnikola/plugins fork at FORK

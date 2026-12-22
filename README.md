@@ -45,7 +45,7 @@ Using `pip` or another Python package manager will probably work but will requir
 | `make requirements` | Write `requirements.txt`, which the Plugin Index installs with pip, from `[project].dependencies` in `pyproject.toml`; `build` and `prepare` run it when `pyproject.toml` is newer |
 | `make build` | Build the wheel and sdist into an emptied `dist/` |
 | `make check-build` | Build, install the wheel in an isolated environment, import the plugin and check its `.plugin`, README, `conf.py.sample` and `requirements.txt` are present |
-| `make clean` | Remove `__pycache__`, the mypy, pytest and ruff caches and `dist/` |
+| `make clean` | Remove `__pycache__`, the mypy, pytest and ruff caches, `dist/` and macOS AppleDouble `._*` and `.DS_Store` files anywhere in the repo, `.git/` included |
 | `make bump` | Set `Version` in `render_gemini.plugin` to `version` in `pyproject.toml` |
 | `make prepare` | Copy the plugin, its tests and fixtures into the `getnikola/plugins` fork at `FORK` |
 
